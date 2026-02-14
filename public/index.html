@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Budget Hub - Vienna</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap');
+
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.12);
+            --text-main: #ffffff;
+            --text-muted: #94a3b8;
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            --accent: #6366f1;
+        }
+
+        .light {
+            --glass-bg: rgba(255, 255, 255, 0.8);
+            --glass-border: rgba(0, 0, 0, 0.08);
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --bg-gradient: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%);
+            --accent: #4f46e5;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            min-height: 100vh;
+        }
+
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid var(--glass-border);
+            border-radius: 28px;
+        }
+
+        .input-group { position: relative; width: 100%; margin-bottom: 1rem; }
+
+        .glass-input {
+            background: rgba(0, 0, 0, 0.15);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            color: var(--text-main);
+            width: 100%;
+            padding: 24px 16px 10px 32px;
+            outline: none;
+            font-size: 1.1rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .light .glass-input { background: rgba(255, 255, 255, 0.6); }
+
+        .input-label {
+            position: absolute;
+            left: 32px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            pointer-events: none;
+            transition: all 0.2s ease;
+        }
+
+        .currency-symbol {
+            position: absolute;
+            left: 14px;
+            bottom: 12px;
+            font-weight: 700;
+            color: var(--accent);
+            opacity: 0;
+        }
+
+        .glass-input:focus ~ .input-label,
+        .glass-input:not(:placeholder-shown) ~ .input-label {
+            top: 12px;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            color: var(--accent);
+            font-weight: 800;
+        }
+
+        .glass-input:focus ~ .currency-symbol,
+        .glass-input:not(:placeholder-shown) ~ .currency-symbol { opacity: 1; }
+
+        .percentage-badge {
+            font-size: 0.65rem;
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: var(--accent);
+            color: white;
+            font-weight: 800;
+            opacity: 0;
+        }
+
+        select.glass-select {
+            appearance: none;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            padding: 6px 12px;
+            border-radius: 12px;
+            color: var(--accent);
+            font-weight: 800;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            outline: none;
+            margin-top: 8px;
+            cursor: pointer;
+        }
+
+        .chart-container { max-height: 0; overflow: hidden; transition: max-height 0.6s ease; }
+        .chart-container.visible { max-height: 800px; }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+        .save-btn {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            border: none;
+            border-radius: 20px;
+            color: white;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 800;
+            font-size: 1rem;
+            padding: 18px 32px;
+            width: 100%;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .save-btn:active { transform: scale(0.97); }
+        .save-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .save-btn.saved {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+
+        .saved-banner {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 16px;
+            padding: 12px 16px;
+            text-align: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #10b981;
+            margin-bottom: 1rem;
+            display: none;
+        }
+        .saved-banner.visible { display: block; }
+
+        .readonly-notice {
+            background: rgba(99, 102, 241, 0.1);
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            border-radius: 16px;
+            padding: 12px 16px;
+            text-align: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #818cf8;
+            margin-bottom: 1rem;
+            display: none;
+        }
+        .readonly-notice.visible { display: block; }
+    </style>
+</head>
+<body class="dark">
+
+    <div class="max-w-md mx-auto px-5 pt-8 pb-44">
+        
+        <!-- Header -->
+        <header class="flex justify-between items-start mb-8">
+            <div class="flex flex-col">
+                <h1 class="text-3xl font-black tracking-tight leading-none mb-1">Monthly <span class="text-indigo-500">Budget</span></h1>
+                <p class="text-[11px] uppercase tracking-widest opacity-80 font-bold flex items-center gap-1.5">
+                    <i data-lucide="map-pin" class="w-3 h-3 text-rose-500"></i> Vienna
+                </p>
+                <!-- Month Picker -->
+                <select id="month-selector" class="glass-select" onchange="changeMonth()">
+                </select>
+            </div>
+            
+            <button onclick="toggleTheme()" class="glass p-3 active:scale-90 transition-transform">
+                <i data-lucide="sun" id="theme-icon" class="w-5 h-5"></i>
+            </button>
+        </header>
+
+        <!-- Notices -->
+        <div id="saved-banner" class="saved-banner">
+            <span id="saved-banner-text"></span>
+        </div>
+        <div id="readonly-notice" class="readonly-notice">
+            This is a past month — view only.
+        </div>
+
+        <!-- Dynamic Content (Inputs) -->
+        <div id="main-form">
+            <!-- Salaries -->
+            <section class="glass p-6 mb-6">
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="p-2 rounded-xl bg-emerald-500/20"><i data-lucide="wallet" class="w-5 h-5 text-emerald-500"></i></div>
+                    <h2 class="font-bold uppercase text-[11px] opacity-70">Salaries</h2>
+                </div>
+                <div class="input-group">
+                    <input type="number" id="andrea-salary" placeholder=" " class="glass-input" oninput="updateUI()">
+                    <label class="input-label">Andrea's Salary</label>
+                    <span class="currency-symbol">€</span>
+                </div>
+                <div class="input-group">
+                    <input type="number" id="romi-salary" placeholder=" " class="glass-input" oninput="updateUI()">
+                    <label class="input-label">Romi's Salary</label>
+                    <span class="currency-symbol">€</span>
+                </div>
+            </section>
+
+            <!-- Home -->
+            <section class="glass p-6 mb-6">
+                <div class="flex justify-between items-center mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 rounded-xl bg-blue-500/20"><i data-lucide="home" class="w-5 h-5 text-blue-500"></i></div>
+                        <h2 class="font-bold uppercase text-[11px] opacity-70">Home</h2>
+                    </div>
+                    <span id="perc-home" class="percentage-badge">0%</span>
+                </div>
+                <div class="input-group">
+                    <input type="number" id="rent" placeholder=" " class="glass-input" oninput="updateUI()">
+                    <label class="input-label">Rent / Mortgage</label>
+                    <span class="currency-symbol">€</span>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="input-group mb-0"><input type="number" id="bills" placeholder=" " class="glass-input" oninput="updateUI()"><label class="input-label">Bills</label><span class="currency-symbol">€</span></div>
+                    <div class="input-group mb-0"><input type="number" id="grocery" placeholder=" " class="glass-input" oninput="updateUI()"><label class="input-label">Grocery</label><span class="currency-symbol">€</span></div>
+                </div>
+            </section>
+
+            <!-- Transport & Travel -->
+            <section class="glass p-6 mb-6">
+                <div class="flex justify-between items-center mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 rounded-xl bg-cyan-500/20"><i data-lucide="plane" class="w-5 h-5 text-cyan-400"></i></div>
+                        <h2 class="font-bold uppercase text-[11px] opacity-70">Transit & Travel</h2>
+                    </div>
+                    <span id="perc-travel" class="percentage-badge">0%</span>
+                </div>
+                <div class="input-group"><input type="number" id="public-transport" placeholder=" " class="glass-input" oninput="updateUI()"><label class="input-label">Public Transport</label><span class="currency-symbol">€</span></div>
+                <div class="input-group"><input type="number" id="travel" placeholder=" " class="glass-input" oninput="updateUI()"><label class="input-label">Flights & Trips</label><span class="currency-symbol">€</span></div>
+            </section>
+
+            <!-- Lifestyle & Extras -->
+            <section class="glass p-6 mb-6">
+                <div class="flex justify-between items-center mb-6">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 rounded-xl bg-amber-500/20"><i data-lucide="sparkles" class="w-5 h-5 text-amber-500"></i></div>
+                        <h2 class="font-bold uppercase text-[11px] opacity-70">Lifestyle & Extras</h2>
+                    </div>
+                    <span id="perc-lifestyle" class="percentage-badge">0%</span>
+                </div>
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div class="input-group mb-0"><input type="number" id="gym" placeholder=" " class="glass-input" oninput="updateUI()"><label class="input-label">Gym</label><span class="currency-symbol">€</span></div>
+                    <div class="input-group mb-0"><input type="number" id="dining" placeholder=" " class="glass-input" oninput="updateUI()"><label class="input-label">Dining</label><span class="currency-symbol">€</span></div>
+                </div>
+                <div class="input-group"><input type="number" id="extras" placeholder=" " class="glass-input" oninput="updateUI()"><label class="input-label">Other Extras</label><span class="currency-symbol">€</span></div>
+            </section>
+
+            <!-- SAVE Button -->
+            <div id="save-section" class="mb-6">
+                <button id="save-btn" class="save-btn" onclick="saveBudget()">
+                    <i data-lucide="save" class="w-5 h-5"></i>
+                    SAVE
+                </button>
+            </div>
+        </div>
+
+        <!-- Analytics -->
+        <div id="chart-section" class="chart-container mb-12">
+            <div class="glass p-8">
+                <canvas id="budgetChart" width="400" height="400"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary Bar -->
+    <footer class="fixed bottom-0 left-0 right-0 p-4 pb-safe z-50">
+        <div class="glass p-6 flex justify-between items-center shadow-2xl border-t border-white/10">
+            <div>
+                <p class="text-[10px] uppercase opacity-50 font-black tracking-widest mb-1">Remaining</p>
+                <h3 id="total-remaining" class="text-3xl font-black">€ 0.00</h3>
+            </div>
+            <div class="text-right">
+                <p id="saving-status" class="text-[10px] font-black text-indigo-400 mb-1">NO DATA</p>
+                <p id="total-expense-sum" class="text-xs opacity-60 font-medium tracking-tight">Out: € 0</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        lucide.createIcons();
+        let myChart = null;
+        let currentMonthKey = "";
+        let savedMonths = {}; // { monthKey: saved_at }
+
+        const inputIds = ['andrea-salary', 'romi-salary', 'rent', 'bills', 'grocery', 'public-transport', 'travel', 'gym', 'dining', 'extras'];
+
+        function getCurrentMonthKey() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        window.onload = async () => {
+            await fetchSavedMonths();
+            initMonthSelector();
+            await loadMonthData(getSelectedMonthKey());
+        };
+
+        async function fetchSavedMonths() {
+            try {
+                const res = await fetch('/api/months');
+                const rows = await res.json();
+                savedMonths = {};
+                rows.forEach(r => { savedMonths[r.month_key] = r.saved_at; });
+            } catch (e) {
+                console.error('Failed to fetch months', e);
+            }
+        }
+
+        function initMonthSelector() {
+            const selector = document.getElementById('month-selector');
+            selector.innerHTML = '';
+            const now = new Date();
+            const monthKeys = new Set();
+
+            // Add current month + last 11 months
+            for (let i = 0; i < 12; i++) {
+                const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+                monthKeys.add(key);
+            }
+
+            // Also add any saved months that might be older
+            Object.keys(savedMonths).forEach(k => monthKeys.add(k));
+
+            // Sort descending
+            const sorted = Array.from(monthKeys).sort().reverse();
+
+            sorted.forEach(key => {
+                const [y, m] = key.split('-');
+                const date = new Date(parseInt(y), parseInt(m) - 1, 1);
+                const label = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                const isSaved = savedMonths[key];
+                const option = new Option(isSaved ? `${label} ✓` : label, key);
+                selector.add(option);
+            });
+
+            currentMonthKey = selector.value;
+        }
+
+        function getSelectedMonthKey() {
+            return document.getElementById('month-selector').value;
+        }
+
+        async function changeMonth() {
+            currentMonthKey = getSelectedMonthKey();
+            await loadMonthData(currentMonthKey);
+        }
+
+        function isCurrentMonth(monthKey) {
+            return monthKey === getCurrentMonthKey();
+        }
+
+        async function loadMonthData(monthKey) {
+            const isNow = isCurrentMonth(monthKey);
+            const isSaved = !!savedMonths[monthKey];
+
+            // Try to load from server
+            let serverData = null;
+            try {
+                const res = await fetch(`/api/budget/${monthKey}`);
+                serverData = await res.json();
+            } catch (e) {}
+
+            if (serverData && serverData.data) {
+                // Load saved data into inputs
+                inputIds.forEach(id => {
+                    document.getElementById(id).value = serverData.data[id] || "";
+                });
+            } else {
+                // Empty month — clear all fields
+                inputIds.forEach(id => {
+                    document.getElementById(id).value = "";
+                });
+            }
+
+            // Set readonly state for past months
+            const readonly = !isNow;
+            inputIds.forEach(id => {
+                const el = document.getElementById(id);
+                el.readOnly = readonly;
+                el.style.opacity = readonly ? '0.7' : '1';
+            });
+
+            // Show/hide save button
+            const saveSection = document.getElementById('save-section');
+            saveSection.style.display = isNow ? 'block' : 'none';
+
+            // Readonly notice
+            const readonlyNotice = document.getElementById('readonly-notice');
+            readonlyNotice.classList.toggle('visible', readonly && isSaved);
+
+            // Saved banner
+            const banner = document.getElementById('saved-banner');
+            const bannerText = document.getElementById('saved-banner-text');
+            if (isSaved) {
+                const d = new Date(savedMonths[monthKey]);
+                bannerText.textContent = `Saved on ${d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })} at ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+                banner.classList.add('visible');
+            } else {
+                banner.classList.remove('visible');
+            }
+
+            // Update save button state
+            updateSaveButton(isSaved && isNow);
+
+            updateUI();
+        }
+
+        function updateSaveButton(alreadySaved) {
+            const btn = document.getElementById('save-btn');
+            if (alreadySaved) {
+                btn.classList.add('saved');
+                btn.innerHTML = '<i data-lucide="check-circle" class="w-5 h-5"></i> SAVED — TAP TO UPDATE';
+            } else {
+                btn.classList.remove('saved');
+                btn.innerHTML = '<i data-lucide="save" class="w-5 h-5"></i> SAVE';
+            }
+            lucide.createIcons();
+        }
+
+        async function saveBudget() {
+            const btn = document.getElementById('save-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i data-lucide="loader" class="w-5 h-5 animate-spin"></i> SAVING...';
+            lucide.createIcons();
+
+            const data = {};
+            inputIds.forEach(id => {
+                data[id] = parseFloat(document.getElementById(id).value) || 0;
+            });
+
+            try {
+                const res = await fetch('/api/budget', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ monthKey: currentMonthKey, data })
+                });
+                const result = await res.json();
+
+                if (result.ok) {
+                    savedMonths[currentMonthKey] = result.saved_at;
+                    // Refresh dropdown to show checkmark
+                    initMonthSelector();
+                    document.getElementById('month-selector').value = currentMonthKey;
+
+                    // Update banner
+                    const banner = document.getElementById('saved-banner');
+                    const bannerText = document.getElementById('saved-banner-text');
+                    const d = new Date(result.saved_at);
+                    bannerText.textContent = `Saved on ${d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })} at ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+                    banner.classList.add('visible');
+
+                    updateSaveButton(true);
+                }
+            } catch (e) {
+                alert('Failed to save. Please try again.');
+                console.error(e);
+            }
+
+            btn.disabled = false;
+        }
+
+        function updateUI() {
+            const data = {};
+            inputIds.forEach(id => {
+                data[id] = parseFloat(document.getElementById(id).value) || 0;
+            });
+
+            const income = data['andrea-salary'] + data['romi-salary'];
+            const house = data['rent'] + data['bills'] + data['grocery'];
+            const transit = data['public-transport'] + data['travel'];
+            const lifestyle = data['gym'] + data['dining'] + data['extras'];
+            
+            const totalOut = house + transit + lifestyle;
+            const remaining = income - totalOut;
+
+            document.getElementById('total-remaining').innerText = `€ ${remaining.toLocaleString('de-AT', {minimumFractionDigits: 2})}`;
+            document.getElementById('total-expense-sum').innerText = `Out: € ${totalOut.toLocaleString('de-AT')}`;
+            
+            updateBadge('perc-home', house, income);
+            updateBadge('perc-travel', transit, income);
+            updateBadge('perc-lifestyle', lifestyle, income);
+
+            const status = document.getElementById('saving-status');
+            if (income > 0) {
+                const perc = ((remaining / income) * 100).toFixed(1);
+                status.innerText = remaining >= 0 ? `SURPLUS: ${perc}%` : "OVER BUDGET";
+                status.style.color = remaining >= 0 ? "#818cf8" : "#fb7185";
+            } else {
+                status.innerText = "ENTER SALARY";
+            }
+
+            if (income > 0 && totalOut > 0) {
+                document.getElementById('chart-section').classList.add('visible');
+                renderChart(house, transit, lifestyle);
+            }
+        }
+
+        function updateBadge(id, val, total) {
+            const el = document.getElementById(id);
+            if (total > 0 && val > 0) {
+                el.innerText = `${((val/total)*100).toFixed(0)}%`;
+                el.style.opacity = "1";
+            } else { el.style.opacity = "0"; }
+        }
+
+        function renderChart(h, t, l) {
+            const ctx = document.getElementById('budgetChart').getContext('2d');
+            const isDark = document.body.classList.contains('dark');
+            const textColor = isDark ? '#fff' : '#1e293b';
+
+            if (myChart) {
+                myChart.data.datasets[0].data = [h, t, l];
+                myChart.options.plugins.legend.labels.color = textColor;
+                myChart.update();
+                return;
+            }
+
+            myChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Home', 'Travel', 'Lifestyle'],
+                    datasets: [{
+                        data: [h, t, l],
+                        backgroundColor: ['#6366f1', '#06b6d4', '#f59e0b'],
+                        borderWidth: 0,
+                        borderRadius: 10,
+                        spacing: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    cutout: '80%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: textColor, font: { family: 'Plus Jakarta Sans', weight: '700' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function toggleTheme() {
+            document.body.classList.toggle('light');
+            const icon = document.getElementById('theme-icon');
+            const isLight = document.body.classList.contains('light');
+            icon.setAttribute('data-lucide', isLight ? 'moon' : 'sun');
+            lucide.createIcons();
+            if(myChart) updateUI();
+        }
+    </script>
+</body>
+</html>
