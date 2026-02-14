@@ -1,7 +1,6 @@
 {
   "projectId": "8ca2edf3-1c3b-4794-a387-54b244869e2a",
   "createdAt": 1771093199957,
-  "version": "1.0",
-  "startupCommands": ["npm install; node server.js"],
+  "startupCommands": ["npm install && node server.js"],
   "templateId": "any"
 }
